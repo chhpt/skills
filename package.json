@@ -1,0 +1,9 @@
+{
+  "name": "my-skills",
+  "private": true,
+  "scripts": {
+    "dev": "bun run --cwd skills-ui dev",
+    "build": "bun run --cwd skills-ui build",
+    "start": "bun run --cwd skills-ui start"
+  }
+}
