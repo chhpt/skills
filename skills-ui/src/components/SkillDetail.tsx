@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { SkillDetail } from "../types";
 import { FileTreePanel } from "./FileTree";
 import { MarkdownView } from "./MarkdownView";
@@ -12,53 +12,79 @@ type Props = {
 export function SkillDetailView({ skill }: Props) {
   const [tab, setTab] = useState<Tab>("skillmd");
   const [showRaw, setShowRaw] = useState(false);
+  const frontmatterRows = collectFrontmatterRows(skill.frontmatter);
 
   return (
     <div className="skill-detail">
-      <header className="detail-header">
-        <div>
-          <p className="detail-kicker">Skill</p>
-          <h2>{skill.name}</h2>
-          {skill.id !== skill.name && <code className="id-code">{skill.id}</code>}
-        </div>
-        <div className="meta-chips">
-          {skill.version && <span className="chip">v{skill.version}</span>}
-          {skill.license && (
-            <span className="chip neutral chip-ellipsis" title={skill.license}>
-              {skill.license}
-            </span>
-          )}
-          {skill.hasScripts && <span className="chip">scripts</span>}
-          {skill.hasReferences && <span className="chip">references</span>}
-          {skill.hasAssets && <span className="chip">assets</span>}
-          <span className="chip neutral">{skill.fileCount} files</span>
-        </div>
-      </header>
+      <div className="detail-sticky">
+        <header className="detail-header">
+          <div className="detail-heading">
+            <p className="detail-kicker">Skill</p>
+            <h2>{skill.name}</h2>
+            {skill.id !== skill.name && <code className="id-code">{skill.id}</code>}
+          </div>
+          <div className="meta-chips">
+            {skill.version && <span className="chip">v{skill.version}</span>}
+            {skill.license && (
+              <span className="chip neutral" title={skill.license}>
+                license
+              </span>
+            )}
+            {skill.hasScripts && <span className="chip">scripts</span>}
+            {skill.hasReferences && <span className="chip">references</span>}
+            {skill.hasAssets && <span className="chip">assets</span>}
+            <span className="chip neutral">{skill.fileCount} files</span>
+          </div>
+        </header>
 
-      <nav className="tabs" role="tablist">
-        {(
-          [
-            ["overview", "Overview"],
-            ["skillmd", "SKILL.md"],
-            ["files", "Files"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`tab ${tab === id ? "active" : ""}`}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+        <nav className="tabs" role="tablist">
+          {(
+            [
+              ["overview", "Overview"],
+              ["skillmd", "SKILL.md"],
+              ["files", "Files"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              className={`tab ${tab === id ? "active" : ""}`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
 
       <div className="tab-panel" role="tabpanel">
         {tab === "overview" && (
           <div className="overview">
+            <section>
+              <h3>Description</h3>
+              <p className="description-text">
+                {skill.description || "No description in frontmatter."}
+              </p>
+            </section>
+
+            {frontmatterRows.length > 0 && (
+              <section>
+                <h3>Frontmatter</h3>
+                <dl className="meta-grid">
+                  {frontmatterRows.map((row) => (
+                    <Fragment key={row.id}>
+                      <dt>{row.label}</dt>
+                      <dd>
+                        <FrontmatterValue value={row.value} />
+                      </dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </section>
+            )}
+
             <section>
               <h3>At a glance</h3>
               <ul className="metric-row">
@@ -71,20 +97,13 @@ export function SkillDetailView({ skill }: Props) {
                     {[skill.hasScripts, skill.hasReferences, skill.hasAssets].filter(Boolean)
                       .length || "—"}
                   </span>
-                  <span className="metric-label">extra folders</span>
+                  <span className="metric-label">bundles</span>
                 </li>
                 <li className="metric">
                   <span className="metric-value">{skill.version || "—"}</span>
                   <span className="metric-label">version</span>
                 </li>
               </ul>
-            </section>
-
-            <section>
-              <h3>Description</h3>
-              <p className="description-text">
-                {skill.description || "No description in frontmatter."}
-              </p>
             </section>
 
             <section>
@@ -122,20 +141,11 @@ export function SkillDetailView({ skill }: Props) {
                 </dd>
               </dl>
             </section>
-
-            {Object.keys(skill.frontmatter).length > 0 && (
-              <section>
-                <h3>Frontmatter</h3>
-                <pre className="code-block">
-                  {JSON.stringify(skill.frontmatter, null, 2)}
-                </pre>
-              </section>
-            )}
           </div>
         )}
 
         {tab === "skillmd" && (
-          <div className="skillmd">
+          <div className={`skillmd${showRaw ? " skillmd-raw" : ""}`}>
             <div className="panel-toolbar">
               <button
                 type="button"
@@ -172,4 +182,122 @@ function formatDate(iso: string): string {
   } catch {
     return iso;
   }
+}
+
+type FrontmatterRow = {
+  id: string;
+  label: string;
+  value: unknown;
+};
+
+const FRONTMATTER_LABELS: Record<string, string> = {
+  name: "Name",
+  description: "Description",
+  license: "License",
+  version: "Version",
+  metadata: "Metadata",
+  model: "Model",
+  created: "Created",
+  modified: "Modified",
+  reviewed: "Reviewed",
+  "short-description": "Short description",
+  emoji: "Emoji",
+  requires: "Requires",
+  bins: "Binaries",
+};
+
+function humanizeFrontmatterKey(key: string): string {
+  if (FRONTMATTER_LABELS[key]) return FRONTMATTER_LABELS[key];
+  return key
+    .split(/[-_]/g)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function coerceFrontmatterValue(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+    (trimmed.startsWith("[") && trimmed.endsWith("]"))
+  ) {
+    try {
+      return JSON.parse(trimmed) as unknown;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function collectFrontmatterRows(
+  data: Record<string, unknown>,
+  path: string[] = [],
+): FrontmatterRow[] {
+  const rows: FrontmatterRow[] = [];
+  for (const [key, raw] of Object.entries(data)) {
+    // Name, description, license, and version already have Overview surfaces.
+    if (
+      path.length === 0 &&
+      (key === "name" || key === "description" || key === "license" || key === "version")
+    ) {
+      continue;
+    }
+    const value = coerceFrontmatterValue(raw);
+    const nextPath = [...path, key];
+    if (isPlainObject(value)) {
+      if (Object.keys(value).length === 0) continue;
+      rows.push(...collectFrontmatterRows(value, nextPath));
+      continue;
+    }
+    const labelPath = nextPath[0] === "metadata" ? nextPath.slice(1) : nextPath;
+    const parts = labelPath.length > 0 ? labelPath : nextPath;
+    rows.push({
+      id: nextPath.join("."),
+      label: parts.map(humanizeFrontmatterKey).join(" · "),
+      value,
+    });
+  }
+  return rows;
+}
+
+function formatFrontmatterDate(text: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(text)) return null;
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return date.toLocaleDateString(undefined, { timeZone: "UTC" });
+  }
+  return date.toLocaleString();
+}
+
+function FrontmatterValue({ value }: { value: unknown }) {
+  if (value == null || value === "") return "—";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
+  if (Array.isArray(value)) {
+    const items = value.map((item) =>
+      item == null ? "—" : typeof item === "string" ? item : String(item),
+    );
+    const useChips = items.length > 0 && items.every((item) => item.length <= 28);
+    if (useChips) {
+      return (
+        <span className="value-chips">
+          {items.map((item, index) => (
+            <span key={`${item}-${index}`} className="chip neutral">
+              {item}
+            </span>
+          ))}
+        </span>
+      );
+    }
+    return items.join(" · ");
+  }
+  const text = String(value);
+  return formatFrontmatterDate(text) ?? text;
 }

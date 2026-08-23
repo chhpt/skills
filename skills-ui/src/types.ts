@@ -5,10 +5,16 @@ export type FileNode = {
   children?: FileNode[];
 };
 
+export type SkillCategory = {
+  id: string;
+  label: string;
+};
+
 export type SkillSummary = {
   id: string;
   name: string;
   description: string;
+  category: string | null;
   license?: string;
   version?: string;
   hasScripts: boolean;
@@ -27,6 +33,7 @@ export type SkillDetail = SkillSummary & {
 
 export type SkillsListResponse = {
   skills: SkillSummary[];
+  categories: SkillCategory[];
   root: string;
   count: number;
 };

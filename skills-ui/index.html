@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Local skill catalog — Kami parchment design" />
     <title>Skills Manager</title>
+    <script type="module">
+      if (import.meta.env.DEV) {
+        import("react-grab").then(() => import("./src/react-grab-mcp.ts"));
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

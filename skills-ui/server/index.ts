@@ -1,12 +1,48 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PORT = Number(process.env.PORT ?? 8787);
 const SKILLS_ROOT = path.resolve(
-  process.env.SKILLS_ROOT ?? path.join(import.meta.dir, "../../skills"),
+  process.env.SKILLS_ROOT ?? path.join(__dirname, "../../skills"),
 );
-const DIST_DIR = path.join(import.meta.dir, "../dist");
+const DIST_DIR = path.join(__dirname, "../dist");
+const SKILL_GROUPS_FILE = path.resolve(
+  process.env.SKILL_GROUPS_FILE ?? path.join(__dirname, "../skill-groups.json"),
+);
+
+type SkillGroups = {
+  updatedAt: string;
+  categories: SkillCategory[];
+  skills: Record<string, string>;
+};
+
+// Cached by file mtime so edits / re-classification are picked up without a restart.
+let groupsCache: { mtimeMs: number; groups: SkillGroups } | null = null;
+
+async function loadSkillGroups(): Promise<SkillGroups> {
+  const empty: SkillGroups = { updatedAt: "", categories: [], skills: {} };
+  let mtimeMs: number;
+  try {
+    mtimeMs = (await stat(SKILL_GROUPS_FILE)).mtimeMs;
+  } catch {
+    return empty;
+  }
+  if (groupsCache && groupsCache.mtimeMs === mtimeMs) return groupsCache.groups;
+  try {
+    const groups = JSON.parse(
+      await readFile(SKILL_GROUPS_FILE, "utf8"),
+    ) as SkillGroups;
+    groupsCache = { mtimeMs, groups };
+    return groups;
+  } catch (e) {
+    console.error("Failed to parse skill groups file:", SKILL_GROUPS_FILE, e);
+    return empty;
+  }
+}
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -67,10 +103,16 @@ export type FileNode = {
   children?: FileNode[];
 };
 
+export type SkillCategory = {
+  id: string;
+  label: string;
+};
+
 export type SkillSummary = {
   id: string;
   name: string;
   description: string;
+  category: string | null;
   license?: string;
   version?: string;
   hasScripts: boolean;
@@ -147,7 +189,22 @@ function parseFrontmatter(raw: string): ParsedSkillMd {
 
     const kv = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
     if (kv) {
-      frontmatter[kv[1]] = unquote(kv[2] ?? "");
+      const key = kv[1];
+      const value = kv[2] ?? "";
+      // YAML block scalar (e.g. `description: >-` / `description: |`): fold the
+      // following indented lines into one value instead of matching the marker.
+      if (/^(>|-?|\|)[-+]?\s*$/.test(value.trim())) {
+        const bodyLines: string[] = [];
+        i++;
+        while (i < lines.length && /^\s+/.test(lines[i] ?? "")) {
+          const next = lines[i]!.trim();
+          if (next) bodyLines.push(next);
+          i++;
+        }
+        frontmatter[key] = bodyLines.join(" ");
+        continue;
+      }
+      frontmatter[key] = unquote(value);
     }
     i++;
   }
@@ -299,10 +356,13 @@ async function loadSummary(id: string): Promise<SkillSummary | null> {
       ? frontmatter.description
       : "";
 
+  const groups = await loadSkillGroups();
+
   return {
     id,
     name,
     description,
+    category: groups.skills[id] ?? null,
     license:
       typeof frontmatter.license === "string" ? frontmatter.license : undefined,
     version:
@@ -376,11 +436,17 @@ function isProbablyText(filePath: string, buf: Uint8Array): boolean {
   return ext === "" || sample.length < 512_000;
 }
 
-async function handleApi(req: Request, url: URL): Promise<Response> {
+async function handleApi(_req: Request, url: URL): Promise<Response> {
   // GET /api/skills
   if (url.pathname === "/api/skills") {
     const skills = await listSkills();
-    return json({ skills, root: SKILLS_ROOT, count: skills.length });
+    const groups = await loadSkillGroups();
+    return json({
+      skills,
+      categories: groups.categories,
+      root: SKILLS_ROOT,
+      count: skills.length,
+    });
   }
 
   // GET /api/skills/:id/file?path=

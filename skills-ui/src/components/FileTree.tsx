@@ -38,11 +38,7 @@ export function FileTreePanel({ skillId, tree }: Props) {
       })
       .catch((e) => {
         if (!cancelled) {
-          setError(
-            e instanceof Error
-              ? e.message
-              : "Unable to open this file. Select another or try again.",
-          );
+          setError(e instanceof Error ? e.message : "Failed to load file");
           setContent(null);
         }
       })
@@ -58,7 +54,7 @@ export function FileTreePanel({ skillId, tree }: Props) {
     <div className="files-layout">
       <div className="file-tree">
         {tree.length === 0 ? (
-          <p className="muted">This skill has no project files to browse.</p>
+          <p className="muted">No files.</p>
         ) : (
           <ul>
             {tree.map((node) => (

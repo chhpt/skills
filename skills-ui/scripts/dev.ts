@@ -1,15 +1,20 @@
 /**
  * Start API + Vite dev server in parallel.
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
 const api = Bun.spawn(["bun", "--watch", "server/index.ts"], {
-  cwd: import.meta.dir + "/..",
+  cwd: root,
   stdout: "inherit",
   stderr: "inherit",
   env: { ...process.env, PORT: process.env.PORT ?? "8787" },
 });
 
 const web = Bun.spawn(["bunx", "vite"], {
-  cwd: import.meta.dir + "/..",
+  cwd: root,
   stdout: "inherit",
   stderr: "inherit",
 });

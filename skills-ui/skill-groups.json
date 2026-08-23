@@ -1,0 +1,112 @@
+{
+  "updatedAt": "2026-08-23",
+  "categories": [
+    {
+      "id": "writing",
+      "label": "写作与内容发布"
+    },
+    {
+      "id": "image-design",
+      "label": "图像与视觉设计"
+    },
+    {
+      "id": "media",
+      "label": "音视频处理"
+    },
+    {
+      "id": "document",
+      "label": "文档与文件处理"
+    },
+    {
+      "id": "frontend",
+      "label": "前端与界面设计"
+    },
+    {
+      "id": "analysis",
+      "label": "分析与效率"
+    },
+    {
+      "id": "dev-workflow",
+      "label": "开发工作流"
+    },
+    {
+      "id": "skill-dev",
+      "label": "Skill 与工具开发"
+    }
+  ],
+  "skills": {
+    "agent-browser": "dev-workflow",
+    "algorithmic-art": "image-design",
+    "baoyu-article-illustrator": "image-design",
+    "baoyu-comic": "image-design",
+    "baoyu-compress-image": "image-design",
+    "baoyu-cover-image": "image-design",
+    "baoyu-danger-gemini-web": "image-design",
+    "baoyu-danger-x-to-markdown": "document",
+    "baoyu-format-markdown": "document",
+    "baoyu-image-gen": "image-design",
+    "baoyu-infographic": "image-design",
+    "baoyu-markdown-to-html": "document",
+    "baoyu-post-to-wechat": "writing",
+    "baoyu-post-to-x": "writing",
+    "baoyu-slide-deck": "image-design",
+    "baoyu-url-to-markdown": "document",
+    "baoyu-xhs-images": "image-design",
+    "better-colors": "frontend",
+    "better-interface": "frontend",
+    "better-layout": "frontend",
+    "better-typography": "frontend",
+    "better-ui": "frontend",
+    "better-writing": "frontend",
+    "blog-post-writer": "writing",
+    "brainstorming": "dev-workflow",
+    "brand-guidelines": "image-design",
+    "canvas-design": "image-design",
+    "claude-skills-zh-cn": "skill-dev",
+    "daily-review": "analysis",
+    "data-analysis": "analysis",
+    "deep-review": "analysis",
+    "deepl": "document",
+    "dispatching-parallel-agents": "dev-workflow",
+    "doc-coauthoring": "writing",
+    "docx": "document",
+    "executing-plans": "dev-workflow",
+    "feishu-doc-reader": "document",
+    "ffmpeg-usage": "media",
+    "find-skills": "skill-dev",
+    "frontend-design": "frontend",
+    "gemini-image": "image-design",
+    "imagegen": "image-design",
+    "imagemagick-conversion": "image-design",
+    "impeccable": "frontend",
+    "internal-comms": "writing",
+    "kami": "document",
+    "long-term-plan": "analysis",
+    "mcp-builder": "skill-dev",
+    "niuma-help": "analysis",
+    "openai-docs": "skill-dev",
+    "pdf": "document",
+    "plugin-creator": "skill-dev",
+    "ppocrv5": "document",
+    "pptx": "document",
+    "project-init": "dev-workflow",
+    "react-doctor": "dev-workflow",
+    "receiving-code-review": "dev-workflow",
+    "remotion-video": "media",
+    "requesting-code-review": "dev-workflow",
+    "skill-creator": "skill-dev",
+    "skill-creator__codex": "skill-dev",
+    "skill-installer": "skill-dev",
+    "slack-gif-creator": "image-design",
+    "subagent-driven-development": "dev-workflow",
+    "systematic-debugging": "dev-workflow",
+    "test-driven-development": "dev-workflow",
+    "theme-factory": "image-design",
+    "web-artifacts-builder": "frontend",
+    "webapp-testing": "dev-workflow",
+    "workflow-automator": "dev-workflow",
+    "writing-plans": "dev-workflow",
+    "writing-skills": "skill-dev",
+    "xlsx": "document"
+  }
+}

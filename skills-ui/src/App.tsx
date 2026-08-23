@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchSkill, fetchSkills } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { SkillDetailView } from "./components/SkillDetail";
-import type { SkillDetail, SkillSummary } from "./types";
+import type { SkillCategory, SkillDetail, SkillSummary } from "./types";
 
 export default function App() {
   const [skills, setSkills] = useState<SkillSummary[]>([]);
+  const [categories, setCategories] = useState<SkillCategory[]>([]);
   const [root, setRoot] = useState("");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -15,7 +16,6 @@ export default function App() {
   const [listLoading, setListLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
-  const [detailNonce, setDetailNonce] = useState(0);
 
   const loadList = useCallback(async () => {
     setListLoading(true);
@@ -23,13 +23,10 @@ export default function App() {
     try {
       const data = await fetchSkills();
       setSkills(data.skills);
+      setCategories(data.categories ?? []);
       setRoot(data.root);
     } catch (e) {
-      setListError(
-        e instanceof Error
-          ? e.message
-          : "Unable to load skills. Check the connection and try Refresh.",
-      );
+      setListError(e instanceof Error ? e.message : "Failed to load skills");
     } finally {
       setListLoading(false);
     }
@@ -54,11 +51,7 @@ export default function App() {
       .catch((e) => {
         if (!cancelled) {
           setDetail(null);
-          setDetailError(
-            e instanceof Error
-              ? e.message
-              : "Unable to open this skill. Try again or pick another.",
-          );
+          setDetailError(e instanceof Error ? e.message : "Failed to load skill");
         }
       })
       .finally(() => {
@@ -67,7 +60,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, detailNonce]);
+  }, [selectedId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -112,6 +105,7 @@ export default function App() {
       <div className="app-body">
         <Sidebar
           skills={filtered}
+          categories={categories}
           selectedId={selectedId}
           query={query}
           onQueryChange={setQuery}
@@ -157,16 +151,8 @@ export default function App() {
               <div className="empty-state-mark" aria-hidden>
                 !
               </div>
-              <h2>Unable to open skill</h2>
+              <h2>Failed to load</h2>
               <p>{detailError}</p>
-              <p className="empty-hint">Try again, or pick another skill from the catalog.</p>
-              <button
-                type="button"
-                className="btn small empty-action"
-                onClick={() => setDetailNonce((n) => n + 1)}
-              >
-                Try again
-              </button>
             </div>
           )}
 
