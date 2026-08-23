@@ -1,6 +1,8 @@
-import { Fragment, useState } from "react";
-import type { SkillDetail } from "../types";
+import { Fragment, useEffect, useState } from "react";
+import { fetchSkillLinks } from "../api";
+import type { SkillDetail, SkillLinksResponse } from "../types";
 import { FileTreePanel } from "./FileTree";
+import { LinkDialog } from "./LinkDialog";
 import { MarkdownView } from "./MarkdownView";
 
 type Tab = "overview" | "skillmd" | "files";
@@ -12,28 +14,68 @@ type Props = {
 export function SkillDetailView({ skill }: Props) {
   const [tab, setTab] = useState<Tab>("skillmd");
   const [showRaw, setShowRaw] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [links, setLinks] = useState<SkillLinksResponse | null>(null);
   const frontmatterRows = collectFrontmatterRows(skill.frontmatter);
+  const linkedProjects =
+    links?.projects.filter((p) => p.targets.some((t) => t.linked)) ?? [];
+
+  useEffect(() => {
+    setLinkOpen(false);
+  }, [skill.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLinks(null);
+    void fetchSkillLinks(skill.id)
+      .then((data) => {
+        if (!cancelled) setLinks(data);
+      })
+      .catch(() => {
+        if (!cancelled) setLinks(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [skill.id]);
 
   return (
     <div className="skill-detail">
       <div className="detail-sticky">
         <header className="detail-header">
           <div className="detail-heading">
-            <p className="detail-kicker">Skill</p>
             <h2>{skill.name}</h2>
+            <div className="meta-chips">
+              {skill.version && <span className="chip">v{skill.version}</span>}
+              {skill.license && (
+                <span className="chip neutral" title={skill.license}>
+                  license
+                </span>
+              )}
+              {skill.hasScripts && <span className="chip">scripts</span>}
+              {skill.hasReferences && <span className="chip">references</span>}
+              {skill.hasAssets && <span className="chip">assets</span>}
+              <span className="chip neutral">{skill.fileCount} files</span>
+              {linkedProjects.length > 0 && (
+                <span className="chip">
+                  {linkedProjects.length === 1
+                    ? "1 project"
+                    : `${linkedProjects.length} projects`}
+                </span>
+              )}
+            </div>
             {skill.id !== skill.name && <code className="id-code">{skill.id}</code>}
           </div>
-          <div className="meta-chips">
-            {skill.version && <span className="chip">v{skill.version}</span>}
-            {skill.license && (
-              <span className="chip neutral" title={skill.license}>
-                license
-              </span>
-            )}
-            {skill.hasScripts && <span className="chip">scripts</span>}
-            {skill.hasReferences && <span className="chip">references</span>}
-            {skill.hasAssets && <span className="chip">assets</span>}
-            <span className="chip neutral">{skill.fileCount} files</span>
+          <div className="detail-side">
+            <button
+              type="button"
+              className="btn small"
+              aria-haspopup="dialog"
+              aria-expanded={linkOpen}
+              onClick={() => setLinkOpen(true)}
+            >
+              Link to project
+            </button>
           </div>
         </header>
 
@@ -84,6 +126,52 @@ export function SkillDetailView({ skill }: Props) {
                 </dl>
               </section>
             )}
+
+            <section>
+              <h3>Project links</h3>
+              {links === null ? (
+                <p className="muted">Checking project links…</p>
+              ) : linkedProjects.length === 0 ? (
+                <div className="link-empty">
+                  <p className="description-text">
+                    Not linked into any saved project yet. Create a symlink in{" "}
+                    <code>.claude/skills</code> and <code>.agents/skills</code>{" "}
+                    so Claude Code and Codex can load this skill.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn small primary"
+                    aria-haspopup="dialog"
+                    aria-expanded={linkOpen}
+                    onClick={() => setLinkOpen(true)}
+                  >
+                    Link to project
+                  </button>
+                </div>
+              ) : (
+                <ul className="linked-projects">
+                  {linkedProjects.map((p) => (
+                    <li key={p.projectPath}>
+                      <div className="linked-project-copy">
+                        <strong>{p.projectName}</strong>
+                        <code title={p.projectPath}>
+                          {shortenPath(p.projectPath)}
+                        </code>
+                      </div>
+                      <span className="skill-badges">
+                        {p.targets
+                          .filter((t) => t.linked)
+                          .map((t) => (
+                            <span key={t.id} className="chip">
+                              {t.relativeDir}
+                            </span>
+                          ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             <section>
               <h3>At a glance</h3>
@@ -172,6 +260,15 @@ export function SkillDetailView({ skill }: Props) {
 
         {tab === "files" && <FileTreePanel skillId={skill.id} tree={skill.tree} />}
       </div>
+
+      <LinkDialog
+        skillId={skill.id}
+        skillName={skill.name}
+        open={linkOpen}
+        onClose={() => setLinkOpen(false)}
+        links={links}
+        onLinksChange={setLinks}
+      />
     </div>
   );
 }
@@ -182,6 +279,12 @@ function formatDate(iso: string): string {
   } catch {
     return iso;
   }
+}
+
+function shortenPath(p: string): string {
+  const m = p.match(/^\/Users\/[^/]+(\/.*)?$/);
+  if (m) return `~${m[1] ?? ""}`;
+  return p;
 }
 
 type FrontmatterRow = {

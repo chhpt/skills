@@ -1,7 +1,13 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  createLinkManager,
+  isLinkError,
+  parseTargets,
+} from "./links";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,6 +19,15 @@ const DIST_DIR = path.join(__dirname, "../dist");
 const SKILL_GROUPS_FILE = path.resolve(
   process.env.SKILL_GROUPS_FILE ?? path.join(__dirname, "../skill-groups.json"),
 );
+const PROJECTS_FILE = path.resolve(
+  process.env.SKILLS_PROJECTS_FILE ??
+    path.join(homedir(), ".skills-manager", "projects.json"),
+);
+
+const links = createLinkManager({
+  skillsRoot: SKILLS_ROOT,
+  storePath: PROJECTS_FILE,
+});
 
 type SkillGroups = {
   updatedAt: string;
@@ -147,6 +162,22 @@ function json(data: unknown, status = 200): Response {
 
 function error(message: string, status: number): Response {
   return json({ error: message }, status);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+async function readJsonBody(req: Request): Promise<Record<string, unknown>> {
+  const text = await req.text();
+  if (!text.trim()) return {};
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed)) throw new Error("Expected a JSON object");
+    return parsed;
+  } catch {
+    throw Object.assign(new Error("Invalid JSON body"), { status: 400 });
+  }
 }
 
 /** Simple YAML-ish frontmatter: supports single-line keys and quoted strings. */
@@ -436,9 +467,24 @@ function isProbablyText(filePath: string, buf: Uint8Array): boolean {
   return ext === "" || sample.length < 512_000;
 }
 
-async function handleApi(_req: Request, url: URL): Promise<Response> {
+async function handleLinks(
+  fn: () => Promise<unknown>,
+  status = 200,
+): Promise<Response> {
+  try {
+    return json(await fn(), status);
+  } catch (e) {
+    if (isLinkError(e)) return error(e.message, e.status);
+    throw e;
+  }
+}
+
+async function handleApi(req: Request, url: URL): Promise<Response> {
+  const method = req.method;
+
   // GET /api/skills
   if (url.pathname === "/api/skills") {
+    if (method !== "GET") return error("Method not allowed", 405);
     const skills = await listSkills();
     const groups = await loadSkillGroups();
     return json({
@@ -449,9 +495,37 @@ async function handleApi(_req: Request, url: URL): Promise<Response> {
     });
   }
 
+  // GET /api/projects  POST /api/projects  DELETE /api/projects
+  if (url.pathname === "/api/projects") {
+    if (method === "GET") {
+      return handleLinks(() => links.listProjects());
+    }
+    if (method === "POST") {
+      const body = await readJsonBody(req);
+      const projectPath = typeof body.path === "string" ? body.path : "";
+      return handleLinks(() => links.addProject(projectPath));
+    }
+    if (method === "DELETE") {
+      const body = await readJsonBody(req);
+      const projectPath =
+        typeof body.path === "string"
+          ? body.path
+          : (url.searchParams.get("path") ?? "");
+      return handleLinks(() => links.removeProject(projectPath));
+    }
+    return error("Method not allowed", 405);
+  }
+
+  // GET /api/fs?path=
+  if (url.pathname === "/api/fs") {
+    if (method !== "GET") return error("Method not allowed", 405);
+    return handleLinks(() => links.browse(url.searchParams.get("path")));
+  }
+
   // GET /api/skills/:id/file?path=
   const fileMatch = url.pathname.match(/^\/api\/skills\/([^/]+)\/file$/);
   if (fileMatch) {
+    if (method !== "GET") return error("Method not allowed", 405);
     const id = decodeURIComponent(fileMatch[1]!);
     const relPath = url.searchParams.get("path") ?? "";
     const skillDir = resolveSafeSkillPath(id);
@@ -495,9 +569,31 @@ async function handleApi(_req: Request, url: URL): Promise<Response> {
     });
   }
 
+  // GET /api/skills/:id/links  POST .../link  POST .../unlink
+  const linkMatch = url.pathname.match(
+    /^\/api\/skills\/([^/]+)\/(links|link|unlink)$/,
+  );
+  if (linkMatch) {
+    const id = decodeURIComponent(linkMatch[1]!);
+    const action = linkMatch[2];
+    if (action === "links") {
+      if (method !== "GET") return error("Method not allowed", 405);
+      return handleLinks(() => links.getSkillLinks(id));
+    }
+    if (method !== "POST") return error("Method not allowed", 405);
+    const body = await readJsonBody(req);
+    const projectPath = typeof body.projectPath === "string" ? body.projectPath : "";
+    const targets = parseTargets(body.targets);
+    if (action === "link") {
+      return handleLinks(() => links.linkSkill(id, projectPath, targets));
+    }
+    return handleLinks(() => links.unlinkSkill(id, projectPath, targets));
+  }
+
   // GET /api/skills/:id
   const detailMatch = url.pathname.match(/^\/api\/skills\/([^/]+)$/);
   if (detailMatch) {
+    if (method !== "GET") return error("Method not allowed", 405);
     const id = decodeURIComponent(detailMatch[1]!);
     if (!isSafeId(id)) return error("Invalid skill id", 400);
     const detail = await loadDetail(id);
@@ -564,21 +660,23 @@ const server = Bun.serve({
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type",
         },
       });
     }
 
     if (url.pathname.startsWith("/api/")) {
-      if (req.method !== "GET") {
-        return error("Method not allowed", 405);
-      }
       try {
         const res = await handleApi(req, url);
         res.headers.set("Access-Control-Allow-Origin", "*");
         return res;
       } catch (e) {
+        if (isLinkError(e)) {
+          const res = error(e.message, e.status);
+          res.headers.set("Access-Control-Allow-Origin", "*");
+          return res;
+        }
         console.error(e);
         return error(e instanceof Error ? e.message : "Internal error", 500);
       }
@@ -594,3 +692,4 @@ const server = Bun.serve({
 
 console.log(`Skills API listening on http://localhost:${server.port}`);
 console.log(`SKILLS_ROOT = ${SKILLS_ROOT}`);
+console.log(`PROJECTS_FILE = ${PROJECTS_FILE}`);

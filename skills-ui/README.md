@@ -11,6 +11,7 @@ Stack: **Bun** + **Vite** + **React**.
 - Search by name, id, or description
 - Preview rendered / raw `SKILL.md`
 - Browse file tree and preview text files
+- Symlink a skill into a project’s `.claude/skills` and `.agents/skills` folders
 
 ## Grouping
 
@@ -66,11 +67,12 @@ Open http://localhost:8787
 
 ## Configuration
 
-| Variable            | Default                         | Description                     |
-| ------------------- | ------------------------------- | ------------------------------- |
-| `SKILLS_ROOT`       | `../skills`                     | Directory to scan               |
-| `SKILL_GROUPS_FILE` | `./skill-groups.json`           | Skill → group mapping file      |
-| `PORT`              | `8787`                          | API / production port           |
+| Variable               | Default                               | Description                        |
+| ---------------------- | ------------------------------------- | ---------------------------------- |
+| `SKILLS_ROOT`          | `../skills`                           | Directory to scan                  |
+| `SKILL_GROUPS_FILE`    | `./skill-groups.json`                 | Skill → group mapping file         |
+| `SKILLS_PROJECTS_FILE` | `~/.skills-manager/projects.json`     | Remembered project folders         |
+| `PORT`                 | `8787`                                | API / production port              |
 
 Example:
 
@@ -80,8 +82,24 @@ SKILLS_ROOT=/path/to/skills PORT=9000 bun start
 
 ## API
 
-| Endpoint                         | Description                |
-| -------------------------------- | -------------------------- |
-| `GET /api/skills`                | List skill summaries       |
-| `GET /api/skills/:id`            | Skill detail + file tree   |
-| `GET /api/skills/:id/file?path=` | Read a file inside a skill |
+| Endpoint                            | Description                                              |
+| ----------------------------------- | -------------------------------------------------------- |
+| `GET /api/skills`                   | List skill summaries                                     |
+| `GET /api/skills/:id`               | Skill detail + file tree                                 |
+| `GET /api/skills/:id/file?path=`    | Read a file inside a skill                               |
+| `GET /api/projects`                 | Remembered project folders                               |
+| `POST /api/projects`                | Remember a project `{ path }`                            |
+| `DELETE /api/projects`              | Forget a project `{ path }`                              |
+| `GET /api/fs?path=`                 | List subfolders (for the project picker)                 |
+| `GET /api/skills/:id/links`         | Symlink status in remembered projects                    |
+| `POST /api/skills/:id/link`         | `{ projectPath, targets: ["claude","agents"] }`          |
+| `POST /api/skills/:id/unlink`       | Remove those symlinks (never deletes real files/folders) |
+
+Linking creates:
+
+```
+<project>/.claude/skills/<skill-id>  ->  <skills-root>/<skill-id>
+<project>/.agents/skills/<skill-id>  ->  <skills-root>/<skill-id>
+```
+
+Existing symlinks that point elsewhere are replaced. A real file or folder at the destination is left untouched and reported as an error.
