@@ -1,5 +1,5 @@
 /**
- * Classify skills into functional groups with the local `claude` CLI.
+ * Classify skills into functional groups with the local `pi` agent.
  *
  * Reads every skill's name + description from SKILLS_ROOT, asks Claude to
  * assign each skill to a functional group, and writes skill-groups.json.
@@ -112,21 +112,24 @@ async function classify(): Promise<SkillGroups> {
   if (skills.length === 0) throw new Error(`No skills found in ${SKILLS_ROOT}`);
   const existing = await readExisting();
 
-  console.log(`Classifying ${skills.length} skills via claude CLI…`);
-  const proc = Bun.spawn(["claude", "-p", buildPrompt(skills, existing)], {
-    stdout: "pipe",
-    stderr: "inherit",
-  });
+  console.log(`Classifying ${skills.length} skills via pi agent…`);
+  const proc = Bun.spawn(
+    ["pi", "-p", "--no-tools", "--no-session", buildPrompt(skills, existing)],
+    {
+      stdout: "pipe",
+      stderr: "inherit",
+    },
+  );
   const output = await new Response(proc.stdout).text();
   const code = await proc.exited;
-  if (code !== 0) throw new Error(`claude CLI exited with code ${code}`);
+  if (code !== 0) throw new Error(`pi agent exited with code ${code}`);
 
   const jsonMatch = output.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error(`No JSON object in claude output:\n${output}`);
+  if (!jsonMatch) throw new Error(`No JSON object in pi output:\n${output}`);
   const parsed = JSON.parse(jsonMatch[0]) as Omit<SkillGroups, "updatedAt">;
 
   if (!Array.isArray(parsed.categories) || typeof parsed.skills !== "object")
-    throw new Error("Unexpected JSON shape from claude output");
+    throw new Error("Unexpected JSON shape from pi output");
 
   const validIds = new Set(parsed.categories.map((c) => c.id));
   const unmapped = skills.filter((s) => !validIds.has(parsed.skills[s.id]));
