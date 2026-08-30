@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-08-23",
+  "updatedAt": "2026-08-30",
   "categories": [
     {
       "id": "writing",
@@ -18,12 +18,12 @@
       "label": "文档与文件处理"
     },
     {
-      "id": "frontend",
-      "label": "前端与界面设计"
-    },
-    {
       "id": "analysis",
       "label": "分析与效率"
+    },
+    {
+      "id": "frontend",
+      "label": "前端与界面设计"
     },
     {
       "id": "dev-workflow",
@@ -42,11 +42,11 @@
     "baoyu-compress-image": "image-design",
     "baoyu-cover-image": "image-design",
     "baoyu-danger-gemini-web": "image-design",
-    "baoyu-danger-x-to-markdown": "document",
-    "baoyu-format-markdown": "document",
+    "baoyu-danger-x-to-markdown": "writing",
+    "baoyu-format-markdown": "writing",
     "baoyu-image-gen": "image-design",
     "baoyu-infographic": "image-design",
-    "baoyu-markdown-to-html": "document",
+    "baoyu-markdown-to-html": "writing",
     "baoyu-post-to-wechat": "writing",
     "baoyu-post-to-x": "writing",
     "baoyu-slide-deck": "image-design",
@@ -57,16 +57,16 @@
     "better-layout": "frontend",
     "better-typography": "frontend",
     "better-ui": "frontend",
-    "better-writing": "frontend",
+    "better-writing": "writing",
     "blog-post-writer": "writing",
     "brainstorming": "dev-workflow",
-    "brand-guidelines": "image-design",
+    "brand-guidelines": "frontend",
     "canvas-design": "image-design",
     "claude-skills-zh-cn": "skill-dev",
     "daily-review": "analysis",
     "data-analysis": "analysis",
     "deep-review": "analysis",
-    "deepl": "document",
+    "deepl": "writing",
     "dispatching-parallel-agents": "dev-workflow",
     "doc-coauthoring": "writing",
     "docx": "document",
@@ -83,8 +83,9 @@
     "kami": "document",
     "long-term-plan": "analysis",
     "mcp-builder": "skill-dev",
+    "mermaid": "document",
     "niuma-help": "analysis",
-    "openai-docs": "skill-dev",
+    "openai-docs": "dev-workflow",
     "pdf": "document",
     "plugin-creator": "skill-dev",
     "ppocrv5": "document",
@@ -97,11 +98,11 @@
     "skill-creator": "skill-dev",
     "skill-creator__codex": "skill-dev",
     "skill-installer": "skill-dev",
-    "slack-gif-creator": "image-design",
+    "slack-gif-creator": "media",
     "subagent-driven-development": "dev-workflow",
     "systematic-debugging": "dev-workflow",
     "test-driven-development": "dev-workflow",
-    "theme-factory": "image-design",
+    "theme-factory": "frontend",
     "web-artifacts-builder": "frontend",
     "webapp-testing": "dev-workflow",
     "workflow-automator": "dev-workflow",
